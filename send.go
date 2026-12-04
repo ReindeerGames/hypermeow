@@ -1070,6 +1070,13 @@ unwrapped:
 			}
 		}
 	}
+	// WhatsApp's business stanza uses "mixed" for action buttons even when
+	// every button has the same action. Keep named flows for other business
+	// message types, such as address and checkout flows.
+	switch name {
+	case "quick_reply", "cta_url", "cta_call", "cta_copy":
+		name = "mixed"
+	}
 	return waBinary.Node{
 		Tag: "biz",
 		Attrs: waBinary.Attrs{
@@ -1079,7 +1086,7 @@ unwrapped:
 		},
 		Content: []waBinary.Node{
 			{Tag: "interactive", Attrs: waBinary.Attrs{"type": "native_flow", "v": "1"}, Content: []waBinary.Node{{Tag: "native_flow", Attrs: waBinary.Attrs{"name": name, "v": "9"}}}},
-			{Tag: "quality_control", Attrs: waBinary.Attrs{"source_type": "third_party"}},
+			{Tag: "quality_control", Attrs: waBinary.Attrs{"decision_id": hex.EncodeToString(random.Bytes(20)), "source_type": "third_party"}, Content: []waBinary.Node{{Tag: "decision_source", Attrs: waBinary.Attrs{"value": "df"}}}},
 		},
 	}
 }

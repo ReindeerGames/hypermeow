@@ -6,6 +6,7 @@ package whatsmeow
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -321,6 +322,32 @@ func TestHeterogeneousNativeFlowsRequestMixedBusinessMetadata(t *testing.T) {
 	flow := biz.Content.([]waBinary.Node)[0].Content.([]waBinary.Node)[0]
 	if flow.Attrs["name"] != "mixed" {
 		t.Fatalf("native-flow name = %q", flow.Attrs["name"])
+	}
+}
+
+func TestActionButtonsEmitCompleteBusinessMetadata(t *testing.T) {
+	msg := &waE2E.Message{InteractiveMessage: &waE2E.InteractiveMessage{
+		InteractiveMessage: &waE2E.InteractiveMessage_NativeFlowMessage_{NativeFlowMessage: &waE2E.InteractiveMessage_NativeFlowMessage{
+			Buttons: []*waE2E.InteractiveMessage_NativeFlowMessage_NativeFlowButton{{Name: proto.String("cta_url")}},
+		}},
+	}}
+	biz := buildNativeFlowBizNode(msg, 1_700_000_000)
+	children := biz.Content.([]waBinary.Node)
+	flow := children[0].Content.([]waBinary.Node)[0]
+	if flow.Attrs["name"] != "mixed" || flow.Attrs["v"] != "9" {
+		t.Fatalf("unexpected action-button metadata: %#v", flow)
+	}
+	quality := children[1]
+	decisionID, ok := quality.Attrs["decision_id"].(string)
+	if !ok || len(decisionID) != 40 || quality.Attrs["source_type"] != "third_party" {
+		t.Fatalf("incomplete quality-control metadata: %#v", quality)
+	}
+	if _, err := hex.DecodeString(decisionID); err != nil {
+		t.Fatalf("invalid decision id: %v", err)
+	}
+	source := quality.Content.([]waBinary.Node)
+	if len(source) != 1 || source[0].Tag != "decision_source" || source[0].Attrs["value"] != "df" {
+		t.Fatalf("incomplete decision source: %#v", source)
 	}
 }
 
